@@ -138,3 +138,34 @@ def test_log_csv_preserves_titles_and_day_order(tmp_path, monkeypatch, capsys):
         f"Day 1/100: {paper.title}",
         f"Day 2/100: {SAMPLE.title}",
     ]
+
+
+@pytest.mark.parametrize("prefix", ["", "arXiv:", "https://arxiv.org/abs/"])
+def test_legacy_arxiv_keeps_archive_version_and_rate_limit(
+    monkeypatch, tmp_path, prefix
+):
+    xml = b"""<feed xmlns="http://www.w3.org/2005/Atom"><entry>
+        <id>http://arxiv.org/abs/cs/0301001v2</id>
+        <title>Synthetic</title><summary>Example</summary></entry></feed>"""
+    fetch = Mock(return_value=Mock(content=xml))
+    monkeypatch.setattr(sources, "get", fetch)
+    monkeypatch.setattr(sources.time, "sleep", Mock())
+    (tmp_path / "arxiv.last").write_text(str(sources.time.time()))
+    paper = from_id(prefix + "cs/0301001v2", tmp_path)
+    assert paper.key == "cs/0301001v2"
+    assert paper.url == "https://arxiv.org/abs/cs/0301001v2"
+    assert fetch.call_args.args[1] == {"id_list": paper.key}
+    sources.time.sleep.assert_called_once()
+    with pytest.raises(ReadingError, match="requested version"):
+        from_id("cs/0301001v1", tmp_path)
+
+
+@pytest.mark.parametrize(
+    "identifier", ["cs/0313001", "cs/0301001v0", "cs/0301001/extra"]
+)
+def test_invalid_legacy_id_stays_offline(monkeypatch, tmp_path, identifier):
+    fetch = Mock()
+    monkeypatch.setattr(sources, "get", fetch)
+    with pytest.raises(ReadingError):
+        from_id(identifier, tmp_path)
+    fetch.assert_not_called()

@@ -104,6 +104,9 @@ def from_pdf(data: bytes, name: str) -> Paper:
     )
 
 
+ARXIV_ID = r"(?:\d{4}\.\d{4,5}|[a-z]+(?:-[a-z]+)*(?:\.[a-z]+)?/\d{2}(?:0[1-9]|1[0-2])\d{3})(?:v[1-9]\d*)?"
+
+
 def from_id(value: str, home: Path) -> Paper:
     value = value.strip()
     doi = re.fullmatch(
@@ -129,14 +132,12 @@ def from_id(value: str, home: Path) -> Paper:
             "Crossref metadata; full text not inspected",
         )
     arxiv = re.fullmatch(
-        r"(?:https://arxiv\.org/abs/|arxiv:)?(\d{4}\.\d{4,5}(?:v[1-9]\d*)?)",
+        rf"(?:https://arxiv\.org/abs/|arxiv:)?({ARXIV_ID})",
         value,
         re.I,
     )
     if not arxiv:
-        raise ReadingError(
-            "Enter a DOI or modern arXiv identifier, or choose PDF upload."
-        )
+        raise ReadingError("Enter a DOI or arXiv identifier, or choose PDF upload.")
     home.mkdir(parents=True, exist_ok=True)
     stamp = home / "arxiv.last"
     with FileLock(str(home / "arxiv.lock"), timeout=60):
@@ -152,9 +153,11 @@ def from_id(value: str, home: Path) -> Paper:
     entry = ET.fromstring(xml).find("a:entry", ns)
     if entry is None:
         raise ReadingError("arXiv returned no matching paper.")
-    key = entry.findtext("a:id", "", ns).rsplit("/", 1)[-1]
-    if not re.fullmatch(r"\d{4}\.\d{4,5}(?:v\d+)?", key):
+    key = entry.findtext("a:id", "", ns).partition("/abs/")[2]
+    if not re.fullmatch(ARXIV_ID, key, re.I):
         raise ReadingError("arXiv returned an error rather than a paper.")
+    if re.search(r"v[0-9]+$", arxiv[1], re.I) and key.lower() != arxiv[1].lower():
+        raise ReadingError("arXiv did not return the requested version.")
     return Paper(
         key,
         " ".join(entry.findtext("a:title", "", ns).split()),

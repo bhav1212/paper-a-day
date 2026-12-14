@@ -27,7 +27,7 @@ uv run --locked paper-a-day log --csv > reading-log.csv
 uv run --locked streamlit run app.py
 ```
 
-The sample is invented, not a scientific finding. Open `.work/day-001/note.md`, `citation.bib` or `blog-draft.md`. The UI is at <http://127.0.0.1:8501>. To start your own log, pass `--home my-reading-log` to the CLI. Replace `sample` with a modern arXiv ID, DOI or a PDF file path. Scanned PDFs require local OCR first.
+The sample is invented, not a scientific finding. Open `.work/day-001/note.md`, `citation.bib` or `blog-draft.md`. The UI is at <http://127.0.0.1:8501>. To start your own log, pass `--home my-reading-log` to the CLI. Replace `sample` with a modern or legacy arXiv ID (for example, synthetic cs/0301001v2), DOI or a PDF file path. Scanned PDFs require local OCR first.
 
 ## Configuration
 
